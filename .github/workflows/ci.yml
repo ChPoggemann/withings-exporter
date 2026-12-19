@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, "codex/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Python quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.13"
+          require-checksums: true
+          # SHA-256 of uv-x86_64-unknown-linux-gnu.tar.gz for this uv release.
+          checksum: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+          enable-cache: true
+
+      - name: Install Python from .python-version
+        run: uv python install
+
+      - name: Install project and development dependencies
+        run: uv sync --locked --group dev
+
+      - name: Check lint
+        run: uv run --locked --group dev ruff check .
+
+      - name: Check formatting
+        run: uv run --locked --group dev ruff format --check .
+
+      - name: Check types
+        run: uv run --locked --group dev ty check
+
+      - name: Run tests
+        run: uv run --locked --group dev pytest
+
+      - name: Build and verify installed CLI
+        run: |
+          uv build
+          uv venv "$RUNNER_TEMP/withings-wheel"
+          uv pip install --python "$RUNNER_TEMP/withings-wheel/bin/python" --no-deps dist/*.whl
+          uv export --locked --no-dev --no-emit-project --format requirements-txt > "$RUNNER_TEMP/runtime.txt"
+          uv pip install --python "$RUNNER_TEMP/withings-wheel/bin/python" --require-hashes -r "$RUNNER_TEMP/runtime.txt"
+          cd "$RUNNER_TEMP"
+          withings-wheel/bin/withings-exporter --version
+          withings-wheel/bin/python -m withings_exporter --help

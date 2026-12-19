@@ -50,3 +50,19 @@ credentials.json
 # OS
 .DS_Store
 Thumbs.db
+
+.cache/
+.ruff_cache/
+.coverage.*
+.env.*
+!.env.template
+.withings/
+.claude/
+*.db-*
+*.sqlite*
+/data/
+/uploads/
+/exports/
+/out/
+/logs/
+/backups/

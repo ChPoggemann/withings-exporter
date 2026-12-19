@@ -1,15 +1,13 @@
 """OAuth authentication for Withings API."""
 
-import json
 import logging
 import secrets
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
-from .oauth_client import WithingsOAuthClient, OAuthToken, OAuthScope
+from .oauth_client import OAuthToken, WithingsOAuthClient
 
 logger = logging.getLogger(__name__)
 
@@ -17,16 +15,16 @@ logger = logging.getLogger(__name__)
 class OAuthCallbackHandler(BaseHTTPRequestHandler):
     """HTTP handler for OAuth callback."""
 
-    auth_code: Optional[str] = None
+    auth_code: str | None = None
 
     def do_GET(self):
         """Handle GET request from OAuth callback."""
         query_components = parse_qs(urlparse(self.path).query)
 
-        if 'code' in query_components:
-            OAuthCallbackHandler.auth_code = query_components['code'][0]
+        if "code" in query_components:
+            OAuthCallbackHandler.auth_code = query_components["code"][0]
             self.send_response(200)
-            self.send_header('Content-type', 'text/html')
+            self.send_header("Content-type", "text/html")
             self.end_headers()
             self.wfile.write(b"""
                 <html>
@@ -39,7 +37,7 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
             """)
         else:
             self.send_response(400)
-            self.send_header('Content-type', 'text/html')
+            self.send_header("Content-type", "text/html")
             self.end_headers()
             self.wfile.write(b"""
                 <html>
@@ -59,8 +57,13 @@ class OAuthCallbackHandler(BaseHTTPRequestHandler):
 class WithingsAuthManager:
     """Manages Withings API authentication."""
 
-    def __init__(self, client_id: str, client_secret: str, callback_uri: str,
-                 credentials_file: Path):
+    def __init__(
+        self,
+        client_id: str,
+        client_secret: str,
+        callback_uri: str,
+        credentials_file: Path,
+    ):
         """Initialize authentication manager.
 
         Args:
@@ -80,9 +83,8 @@ class WithingsAuthManager:
             client_secret=client_secret,
             callback_uri=callback_uri,
             token_storage_path=credentials_file,
-            auto_refresh=True
+            auto_refresh=True,
         )
-
 
     def authorize(self) -> OAuthToken:
         """Perform OAuth authorization flow.
@@ -96,30 +98,31 @@ class WithingsAuthManager:
         # Generate authorization URL
         state = secrets.token_urlsafe(32)
         authorize_url = self.oauth_client.get_authorization_url(state)
-        logger.info(f"Authorization URL: {authorize_url}")
 
         # Log the scopes being requested
-        print(f"\nRequesting OAuth scopes: user.info, user.metrics, user.activity, user.sleepevents")
-        print(f"Check the URL above to verify these scopes are included.\n")
+        print(
+            "\nRequesting OAuth scopes: user.info, user.metrics, user.activity, user.sleepevents"
+        )
+        print("Check the URL below to verify these scopes are included.\n")
 
         # Open browser for user authorization
-        print("\n" + "="*70)
+        print("\n" + "=" * 70)
         print("IMPORTANT: Withings Authorization")
-        print("="*70)
+        print("=" * 70)
         print("\nYou will be asked to grant permissions for:")
         print("  ✓ user.info       - Basic user information")
         print("  ✓ user.metrics    - Weight, body composition, heart rate")
         print("  ✓ user.activity   - Steps, distance, calories")
         print("  ✓ user.sleepevents - Sleep sessions and quality")
         print("\nPlease make sure to APPROVE ALL permissions when asked!")
-        print("="*70)
+        print("=" * 70)
         print("\nOpening browser for Withings authorization...")
         print(f"If the browser doesn't open, visit this URL:\n{authorize_url}\n")
         webbrowser.open(authorize_url)
 
         # Parse callback URI to get host and port
         parsed_uri = urlparse(self.callback_uri)
-        host = parsed_uri.hostname or 'localhost'
+        host = parsed_uri.hostname or "localhost"
         port = parsed_uri.port or 8080
 
         # Start local server to receive callback
@@ -134,7 +137,9 @@ class WithingsAuthManager:
 
         # Exchange code for credentials
         print("Exchanging authorization code for credentials...")
-        token = self.oauth_client.exchange_code_for_token(OAuthCallbackHandler.auth_code)
+        token = self.oauth_client.exchange_code_for_token(
+            OAuthCallbackHandler.auth_code
+        )
 
         print("Authorization successful!\n")
         return token
@@ -179,8 +184,9 @@ class WithingsAuthManager:
         self.oauth_client.token = None
 
 
-def get_auth_manager(client_id: str, client_secret: str, callback_uri: str,
-                    credentials_file: Path) -> WithingsAuthManager:
+def get_auth_manager(
+    client_id: str, client_secret: str, callback_uri: str, credentials_file: Path
+) -> WithingsAuthManager:
     """Get authentication manager instance.
 
     Args:

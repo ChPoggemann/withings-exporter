@@ -15,7 +15,7 @@ def _make_token():
     )
 
 
-def test_fetch_measurements_paginates_and_stores_heart_rate(tmp_path):
+def test_fetch_measurements_paginates_and_stores_heart_rate(tmp_path, monkeypatch):
     db_path = tmp_path / "health_data.db"
     storage = HealthDataStorage(db_path)
     fetcher = WithingsDataFetcher(_make_token(), storage)
@@ -51,7 +51,7 @@ def test_fetch_measurements_paginates_and_stores_heart_rate(tmp_path):
     def fake_get_measurements(**_):
         return responses.pop(0)
 
-    fetcher.api.get_measurements = fake_get_measurements
+    monkeypatch.setattr(fetcher.api, "get_measurements", fake_get_measurements)
 
     fetcher.fetch_measurements(
         start_date=datetime(2026, 1, 1),
@@ -65,10 +65,11 @@ def test_fetch_measurements_paginates_and_stores_heart_rate(tmp_path):
 
     assert len(measurements) == 3
     assert len(heart_rates) == 1
+    assert sync_state is not None
     assert sync_state["status"] == "success"
 
 
-def test_fetch_measurements_can_skip_heart_rate(tmp_path):
+def test_fetch_measurements_can_skip_heart_rate(tmp_path, monkeypatch):
     db_path = tmp_path / "health_data.db"
     storage = HealthDataStorage(db_path)
     fetcher = WithingsDataFetcher(_make_token(), storage)
@@ -86,7 +87,7 @@ def test_fetch_measurements_can_skip_heart_rate(tmp_path):
             "offset": None,
         }
 
-    fetcher.api.get_measurements = fake_get_measurements
+    monkeypatch.setattr(fetcher.api, "get_measurements", fake_get_measurements)
 
     fetcher.fetch_measurements(store_heart_rate=False)
 

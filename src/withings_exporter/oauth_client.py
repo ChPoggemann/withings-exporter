@@ -6,7 +6,6 @@ import secrets
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional
 from urllib.parse import urlencode
 
 import requests
@@ -27,9 +26,14 @@ class OAuthScope:
     USER_SLEEP_EVENTS = "user.sleepevents"
 
     @classmethod
-    def all_scopes(cls) -> List[str]:
+    def all_scopes(cls) -> list[str]:
         """Get all available scopes."""
-        return [cls.USER_INFO, cls.USER_METRICS, cls.USER_ACTIVITY, cls.USER_SLEEP_EVENTS]
+        return [
+            cls.USER_INFO,
+            cls.USER_METRICS,
+            cls.USER_ACTIVITY,
+            cls.USER_SLEEP_EVENTS,
+        ]
 
 
 @dataclass
@@ -41,11 +45,11 @@ class OAuthToken:
     token_type: str  # "Bearer"
     expires_in: int  # seconds (typically 10800 = 3 hours)
     token_expiry: int  # Unix timestamp when token expires
-    userid: Optional[int] = None
-    scope: Optional[str] = None
+    userid: int | None = None
+    scope: str | None = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> 'OAuthToken':
+    def from_dict(cls, data: dict) -> OAuthToken:
         """Create from API response or stored JSON.
 
         Args:
@@ -55,13 +59,15 @@ class OAuthToken:
             OAuthToken instance
         """
         return cls(
-            access_token=data['access_token'],
-            refresh_token=data['refresh_token'],
-            token_type=data.get('token_type', 'Bearer'),
-            expires_in=data.get('expires_in', 10800),
-            token_expiry=data.get('token_expiry', int(time.time() + data.get('expires_in', 10800))),
-            userid=data.get('userid'),
-            scope=data.get('scope')
+            access_token=data["access_token"],
+            refresh_token=data["refresh_token"],
+            token_type=data.get("token_type", "Bearer"),
+            expires_in=data.get("expires_in", 10800),
+            token_expiry=data.get(
+                "token_expiry", int(time.time() + data.get("expires_in", 10800))
+            ),
+            userid=data.get("userid"),
+            scope=data.get("scope"),
         )
 
     def to_dict(self) -> dict:
@@ -71,13 +77,13 @@ class OAuthToken:
             Dictionary representation
         """
         return {
-            'access_token': self.access_token,
-            'refresh_token': self.refresh_token,
-            'token_type': self.token_type,
-            'expires_in': self.expires_in,
-            'token_expiry': self.token_expiry,
-            'userid': self.userid,
-            'scope': self.scope
+            "access_token": self.access_token,
+            "refresh_token": self.refresh_token,
+            "token_type": self.token_type,
+            "expires_in": self.expires_in,
+            "token_expiry": self.token_expiry,
+            "userid": self.userid,
+            "scope": self.scope,
         }
 
     def is_expired(self, buffer_seconds: int = 300) -> bool:
@@ -95,7 +101,7 @@ class OAuthToken:
 class WithingsOAuthError(Exception):
     """OAuth-related errors."""
 
-    def __init__(self, status_code: int, message: str, response: dict = None):
+    def __init__(self, status_code: int, message: str, response: dict | None = None):
         """Initialize OAuth error.
 
         Args:
@@ -118,7 +124,7 @@ class WithingsOAuthClient:
         client_secret: str,
         callback_uri: str,
         token_storage_path: Path,
-        auto_refresh: bool = True
+        auto_refresh: bool = True,
     ):
         """Initialize OAuth client.
 
@@ -134,11 +140,11 @@ class WithingsOAuthClient:
         self.callback_uri = callback_uri
         self.token_storage_path = token_storage_path
         self.auto_refresh = auto_refresh
-        self.token: Optional[OAuthToken] = None
+        self.token: OAuthToken | None = None
 
         self._load_token()
 
-    def get_authorization_url(self, state: Optional[str] = None) -> str:
+    def get_authorization_url(self, state: str | None = None) -> str:
         """Generate OAuth authorization URL.
 
         Args:
@@ -151,11 +157,11 @@ class WithingsOAuthClient:
             state = secrets.token_urlsafe(32)
 
         params = {
-            'response_type': 'code',
-            'client_id': self.client_id,
-            'redirect_uri': self.callback_uri,
-            'scope': ','.join(OAuthScope.all_scopes()),
-            'state': state
+            "response_type": "code",
+            "client_id": self.client_id,
+            "redirect_uri": self.callback_uri,
+            "scope": ",".join(OAuthScope.all_scopes()),
+            "state": state,
         }
 
         return f"{OAUTH_AUTHORIZE_URL}?{urlencode(params)}"
@@ -173,47 +179,38 @@ class WithingsOAuthClient:
             WithingsOAuthError: If token exchange fails
         """
         data = {
-            'action': 'requesttoken',
-            'grant_type': 'authorization_code',
-            'client_id': self.client_id,
-            'client_secret': self.client_secret,
-            'code': authorization_code,
-            'redirect_uri': self.callback_uri
+            "action": "requesttoken",
+            "grant_type": "authorization_code",
+            "client_id": self.client_id,
+            "client_secret": self.client_secret,
+            "code": authorization_code,
+            "redirect_uri": self.callback_uri,
         }
 
         headers = {"Accept": "application/json"}
-        logger.debug(
-            "Requesting OAuth token exchange (client_id=%s, redirect_uri=%s)",
-            f"...{self.client_id[-6:]}" if self.client_id else "<missing>",
-            self.callback_uri
-        )
+        logger.debug("Requesting OAuth token exchange")
         response = requests.post(OAUTH_TOKEN_URL, data=data, headers=headers)
         response.raise_for_status()
 
         try:
             result = response.json()
         except requests.exceptions.JSONDecodeError:
-            snippet = response.text[:500] if response.text else "<empty>"
             logger.error(
-                "OAuth token exchange returned non-JSON response (status %s, content-type %s): %s",
+                "OAuth token exchange returned non-JSON response (status %s, content-type %s)",
                 response.status_code,
                 response.headers.get("Content-Type"),
-                snippet
             )
             raise WithingsOAuthError(
-                response.status_code,
-                "Non-JSON response from token endpoint"
-            )
-        if result.get('status') != 0:
+                response.status_code, "Non-JSON response from token endpoint"
+            ) from None
+        if result.get("status") != 0:
             raise WithingsOAuthError(
-                result.get('status', -1),
-                result.get('error', 'Unknown error'),
-                result
+                result.get("status", -1), result.get("error", "Unknown error"), result
             )
 
-        body = result['body']
+        body = result["body"]
         # Calculate token expiry
-        body['token_expiry'] = int(time.time()) + body.get('expires_in', 10800)
+        body["token_expiry"] = int(time.time()) + body.get("expires_in", 10800)
 
         self.token = OAuthToken.from_dict(body)
         self._save_token()
@@ -234,44 +231,38 @@ class WithingsOAuthClient:
             raise WithingsOAuthError(0, "No refresh token available")
 
         data = {
-            'action': 'requesttoken',
-            'grant_type': 'refresh_token',
-            'client_id': self.client_id,
-            'client_secret': self.client_secret,
-            'refresh_token': self.token.refresh_token
+            "action": "requesttoken",
+            "grant_type": "refresh_token",
+            "client_id": self.client_id,
+            "client_secret": self.client_secret,
+            "refresh_token": self.token.refresh_token,
         }
 
         headers = {"Accept": "application/json"}
-        logger.debug(
-            "Refreshing OAuth token (client_id=%s)",
-            f"...{self.client_id[-6:]}" if self.client_id else "<missing>"
-        )
+        logger.debug("Refreshing OAuth token")
         response = requests.post(OAUTH_TOKEN_URL, data=data, headers=headers)
         response.raise_for_status()
 
         try:
             result = response.json()
         except requests.exceptions.JSONDecodeError:
-            snippet = response.text[:500] if response.text else "<empty>"
             logger.error(
-                "OAuth token refresh returned non-JSON response (status %s, content-type %s): %s",
+                "OAuth token refresh returned non-JSON response (status %s, content-type %s)",
                 response.status_code,
                 response.headers.get("Content-Type"),
-                snippet
             )
             raise WithingsOAuthError(
-                response.status_code,
-                "Non-JSON response from token endpoint"
-            )
-        if result.get('status') != 0:
+                response.status_code, "Non-JSON response from token endpoint"
+            ) from None
+        if result.get("status") != 0:
             raise WithingsOAuthError(
-                result.get('status', -1),
-                result.get('error', 'Token refresh failed'),
-                result
+                result.get("status", -1),
+                result.get("error", "Token refresh failed"),
+                result,
             )
 
-        body = result['body']
-        body['token_expiry'] = int(time.time()) + body.get('expires_in', 10800)
+        body = result["body"]
+        body["token_expiry"] = int(time.time()) + body.get("expires_in", 10800)
 
         # Preserve userid if not in refresh response
         old_userid = self.token.userid
@@ -306,7 +297,7 @@ class WithingsOAuthClient:
         """Load token from storage file."""
         if self.token_storage_path.exists():
             try:
-                with open(self.token_storage_path, 'r') as f:
+                with open(self.token_storage_path) as f:
                     data = json.load(f)
                 self.token = OAuthToken.from_dict(data)
                 logger.info("Loaded OAuth token from storage")
@@ -320,7 +311,7 @@ class WithingsOAuthClient:
 
         self.token_storage_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(self.token_storage_path, 'w') as f:
+        with open(self.token_storage_path, "w") as f:
             json.dump(self.token.to_dict(), f, indent=2)
 
         # Set secure file permissions (read/write for owner only)

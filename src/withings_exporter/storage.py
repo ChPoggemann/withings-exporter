@@ -3,9 +3,9 @@
 import json
 import logging
 import sqlite3
-from datetime import datetime, date
+from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -25,13 +25,13 @@ def json_serial(obj):
     if isinstance(obj, (datetime, date)):
         return obj.isoformat()
     # Handle timezone objects
-    if hasattr(obj, '__class__') and 'tz' in str(type(obj)):
+    if hasattr(obj, "__class__") and "tz" in str(type(obj)):
         return str(obj)
     # Try to convert to string as last resort
     try:
         return str(obj)
-    except:
-        raise TypeError(f"Type {type(obj)} not serializable")
+    except Exception as exc:
+        raise TypeError(f"Type {type(obj)} not serializable") from exc
 
 
 class HealthDataStorage:
@@ -67,8 +67,12 @@ class HealthDataStorage:
                 UNIQUE(timestamp, measure_type)
             )
         """)
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_measurements_timestamp ON measurements(timestamp)")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_measurements_type ON measurements(measure_type)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_measurements_timestamp ON measurements(timestamp)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_measurements_type ON measurements(measure_type)"
+        )
 
         # Activity summary table
         cursor.execute("""
@@ -88,7 +92,9 @@ class HealthDataStorage:
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_activity_date ON activity_summary(date)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_activity_date ON activity_summary(date)"
+        )
 
         # Activity intraday table
         cursor.execute("""
@@ -104,7 +110,9 @@ class HealthDataStorage:
                 UNIQUE(timestamp)
             )
         """)
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_activity_intraday_timestamp ON activity_intraday(timestamp)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_activity_intraday_timestamp ON activity_intraday(timestamp)"
+        )
 
         # Sleep summary table
         cursor.execute("""
@@ -128,7 +136,9 @@ class HealthDataStorage:
                 UNIQUE(start_time)
             )
         """)
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_sleep_start_time ON sleep_summary(start_time)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_sleep_start_time ON sleep_summary(start_time)"
+        )
 
         # Heart rate table
         cursor.execute("""
@@ -142,7 +152,9 @@ class HealthDataStorage:
                 UNIQUE(timestamp)
             )
         """)
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_heart_rate_timestamp ON heart_rate(timestamp)")
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_heart_rate_timestamp ON heart_rate(timestamp)"
+        )
 
         # Sync state table
         cursor.execute("""
@@ -158,7 +170,7 @@ class HealthDataStorage:
         self.conn.commit()
         logger.info(f"Database schema initialized at {self.database_path}")
 
-    def store_measurements(self, measurements: List[Dict[str, Any]]):
+    def store_measurements(self, measurements: list[dict[str, Any]]):
         """Store measurement data.
 
         Args:
@@ -169,18 +181,21 @@ class HealthDataStorage:
 
         for measurement in measurements:
             try:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT OR REPLACE INTO measurements
                     (timestamp, measure_type, value, unit, device_id, raw_data)
                     VALUES (?, ?, ?, ?, ?, ?)
-                """, (
-                    measurement.get('timestamp'),
-                    measurement.get('measure_type'),
-                    measurement.get('value'),
-                    measurement.get('unit'),
-                    measurement.get('device_id'),
-                    json.dumps(measurement.get('raw_data'), default=json_serial)
-                ))
+                """,
+                    (
+                        measurement.get("timestamp"),
+                        measurement.get("measure_type"),
+                        measurement.get("value"),
+                        measurement.get("unit"),
+                        measurement.get("device_id"),
+                        json.dumps(measurement.get("raw_data"), default=json_serial),
+                    ),
+                )
                 stored_count += 1
             except Exception as e:
                 logger.error(f"Error storing measurement: {e}")
@@ -188,7 +203,7 @@ class HealthDataStorage:
         self.conn.commit()
         logger.info(f"Stored {stored_count} measurements")
 
-    def store_activity_summary(self, activities: List[Dict[str, Any]]):
+    def store_activity_summary(self, activities: list[dict[str, Any]]):
         """Store activity summary data.
 
         Args:
@@ -199,25 +214,28 @@ class HealthDataStorage:
 
         for activity in activities:
             try:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT OR REPLACE INTO activity_summary
                     (date, steps, distance, calories, elevation,
                      soft_activity_duration, moderate_activity_duration,
                      intense_activity_duration, active_calories, total_calories, raw_data)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    activity.get('date'),
-                    activity.get('steps'),
-                    activity.get('distance'),
-                    activity.get('calories'),
-                    activity.get('elevation'),
-                    activity.get('soft_activity_duration'),
-                    activity.get('moderate_activity_duration'),
-                    activity.get('intense_activity_duration'),
-                    activity.get('active_calories'),
-                    activity.get('total_calories'),
-                    json.dumps(activity.get('raw_data'), default=json_serial)
-                ))
+                """,
+                    (
+                        activity.get("date"),
+                        activity.get("steps"),
+                        activity.get("distance"),
+                        activity.get("calories"),
+                        activity.get("elevation"),
+                        activity.get("soft_activity_duration"),
+                        activity.get("moderate_activity_duration"),
+                        activity.get("intense_activity_duration"),
+                        activity.get("active_calories"),
+                        activity.get("total_calories"),
+                        json.dumps(activity.get("raw_data"), default=json_serial),
+                    ),
+                )
                 stored_count += 1
             except Exception as e:
                 logger.error(f"Error storing activity: {e}")
@@ -225,7 +243,7 @@ class HealthDataStorage:
         self.conn.commit()
         logger.info(f"Stored {stored_count} activity summaries")
 
-    def store_sleep_summary(self, sleep_sessions: List[Dict[str, Any]]):
+    def store_sleep_summary(self, sleep_sessions: list[dict[str, Any]]):
         """Store sleep summary data.
 
         Args:
@@ -236,29 +254,32 @@ class HealthDataStorage:
 
         for session in sleep_sessions:
             try:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT OR REPLACE INTO sleep_summary
                     (start_time, end_time, duration, quality, deep_duration,
                      light_duration, rem_duration, awake_duration,
                      heart_rate_avg, heart_rate_min, heart_rate_max,
                      respiration_rate_avg, snoring_duration, raw_data)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    session.get('start_time'),
-                    session.get('end_time'),
-                    session.get('duration'),
-                    session.get('quality'),
-                    session.get('deep_duration'),
-                    session.get('light_duration'),
-                    session.get('rem_duration'),
-                    session.get('awake_duration'),
-                    session.get('heart_rate_avg'),
-                    session.get('heart_rate_min'),
-                    session.get('heart_rate_max'),
-                    session.get('respiration_rate_avg'),
-                    session.get('snoring_duration'),
-                    json.dumps(session.get('raw_data'), default=json_serial)
-                ))
+                """,
+                    (
+                        session.get("start_time"),
+                        session.get("end_time"),
+                        session.get("duration"),
+                        session.get("quality"),
+                        session.get("deep_duration"),
+                        session.get("light_duration"),
+                        session.get("rem_duration"),
+                        session.get("awake_duration"),
+                        session.get("heart_rate_avg"),
+                        session.get("heart_rate_min"),
+                        session.get("heart_rate_max"),
+                        session.get("respiration_rate_avg"),
+                        session.get("snoring_duration"),
+                        json.dumps(session.get("raw_data"), default=json_serial),
+                    ),
+                )
                 stored_count += 1
             except Exception as e:
                 logger.error(f"Error storing sleep session: {e}")
@@ -266,7 +287,7 @@ class HealthDataStorage:
         self.conn.commit()
         logger.info(f"Stored {stored_count} sleep sessions")
 
-    def store_heart_rate(self, heart_rates: List[Dict[str, Any]]):
+    def store_heart_rate(self, heart_rates: list[dict[str, Any]]):
         """Store heart rate data.
 
         Args:
@@ -277,16 +298,19 @@ class HealthDataStorage:
 
         for hr in heart_rates:
             try:
-                cursor.execute("""
+                cursor.execute(
+                    """
                     INSERT OR REPLACE INTO heart_rate
                     (timestamp, heart_rate, device_id, raw_data)
                     VALUES (?, ?, ?, ?)
-                """, (
-                    hr.get('timestamp'),
-                    hr.get('heart_rate'),
-                    hr.get('device_id'),
-                    json.dumps(hr.get('raw_data'), default=json_serial)
-                ))
+                """,
+                    (
+                        hr.get("timestamp"),
+                        hr.get("heart_rate"),
+                        hr.get("device_id"),
+                        json.dumps(hr.get("raw_data"), default=json_serial),
+                    ),
+                )
                 stored_count += 1
             except Exception as e:
                 logger.error(f"Error storing heart rate: {e}")
@@ -294,8 +318,12 @@ class HealthDataStorage:
         self.conn.commit()
         logger.info(f"Stored {stored_count} heart rate measurements")
 
-    def update_sync_state(self, data_type: str, last_data_timestamp: Optional[datetime] = None,
-                         status: str = "success"):
+    def update_sync_state(
+        self,
+        data_type: str,
+        last_data_timestamp: datetime | None = None,
+        status: str = "success",
+    ):
         """Update sync state for a data type.
 
         Args:
@@ -304,20 +332,17 @@ class HealthDataStorage:
             status: Sync status (success, error, etc.)
         """
         cursor = self.conn.cursor()
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT OR REPLACE INTO sync_state
             (data_type, last_sync, last_data_timestamp, status, updated_at)
             VALUES (?, ?, ?, ?, ?)
-        """, (
-            data_type,
-            datetime.now(),
-            last_data_timestamp,
-            status,
-            datetime.now()
-        ))
+        """,
+            (data_type, datetime.now(), last_data_timestamp, status, datetime.now()),
+        )
         self.conn.commit()
 
-    def get_sync_state(self, data_type: str) -> Optional[Dict[str, Any]]:
+    def get_sync_state(self, data_type: str) -> dict[str, Any] | None:
         """Get sync state for a data type.
 
         Args:
@@ -334,8 +359,9 @@ class HealthDataStorage:
             return dict(row)
         return None
 
-    def get_all_measurements(self, start_date: Optional[datetime] = None,
-                            end_date: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    def get_all_measurements(
+        self, start_date: datetime | None = None, end_date: datetime | None = None
+    ) -> list[dict[str, Any]]:
         """Get all measurements within date range.
 
         Args:
@@ -362,8 +388,9 @@ class HealthDataStorage:
 
         return [dict(row) for row in cursor.fetchall()]
 
-    def get_all_activity(self, start_date: Optional[datetime] = None,
-                        end_date: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    def get_all_activity(
+        self, start_date: datetime | None = None, end_date: datetime | None = None
+    ) -> list[dict[str, Any]]:
         """Get all activity data within date range.
 
         Args:
@@ -379,19 +406,24 @@ class HealthDataStorage:
 
         if start_date:
             query += " AND date >= ?"
-            params.append(start_date.date() if isinstance(start_date, datetime) else start_date)
+            params.append(
+                start_date.date() if isinstance(start_date, datetime) else start_date
+            )
 
         if end_date:
             query += " AND date <= ?"
-            params.append(end_date.date() if isinstance(end_date, datetime) else end_date)
+            params.append(
+                end_date.date() if isinstance(end_date, datetime) else end_date
+            )
 
         query += " ORDER BY date"
         cursor.execute(query, params)
 
         return [dict(row) for row in cursor.fetchall()]
 
-    def get_all_sleep(self, start_date: Optional[datetime] = None,
-                     end_date: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    def get_all_sleep(
+        self, start_date: datetime | None = None, end_date: datetime | None = None
+    ) -> list[dict[str, Any]]:
         """Get all sleep data within date range.
 
         Args:
@@ -418,8 +450,9 @@ class HealthDataStorage:
 
         return [dict(row) for row in cursor.fetchall()]
 
-    def get_all_heart_rate(self, start_date: Optional[datetime] = None,
-                          end_date: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    def get_all_heart_rate(
+        self, start_date: datetime | None = None, end_date: datetime | None = None
+    ) -> list[dict[str, Any]]:
         """Get all heart rate data within date range.
 
         Args:
@@ -446,7 +479,7 @@ class HealthDataStorage:
 
         return [dict(row) for row in cursor.fetchall()]
 
-    def get_statistics(self) -> Dict[str, int]:
+    def get_statistics(self) -> dict[str, int]:
         """Get database statistics.
 
         Returns:
@@ -455,8 +488,7 @@ class HealthDataStorage:
         cursor = self.conn.cursor()
         stats = {}
 
-        tables = ['measurements', 'activity_summary', 'sleep_summary',
-                 'heart_rate']
+        tables = ["measurements", "activity_summary", "sleep_summary", "heart_rate"]
 
         for table in tables:
             cursor.execute(f"SELECT COUNT(*) FROM {table}")

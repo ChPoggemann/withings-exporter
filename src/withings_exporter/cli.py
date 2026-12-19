@@ -20,20 +20,20 @@ logger = logging.getLogger(__name__)
 
 @click.group()
 @click.version_option(version=__version__)
-@click.option('--config', type=click.Path(), help='Path to config file')
+@click.option("--config", type=click.Path(), help="Path to config file")
 @click.pass_context
 def main(ctx, config):
     """Withings Health Data Exporter - Fetch and export your Withings health data."""
     ctx.ensure_object(dict)
-    ctx.obj['config'] = get_config(config)
-    ctx.obj['config'].setup_logging()
+    ctx.obj["config"] = get_config(config)
+    ctx.obj["config"].setup_logging()
 
 
 @main.command()
 @click.pass_context
 def setup(ctx):
     """Initial setup and OAuth authorization."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     click.echo("=" * 60)
     click.echo("Withings Health Data Exporter - Setup")
@@ -53,7 +53,9 @@ def setup(ctx):
 
         client_id = click.prompt("Enter your Client ID")
         client_secret = click.prompt("Enter your Client Secret", hide_input=True)
-        callback_uri = click.prompt("Enter callback URI", default="http://localhost:8080")
+        callback_uri = click.prompt(
+            "Enter callback URI", default="http://localhost:8080"
+        )
 
         # Save credentials to .env file
         env_file = config.DEFAULT_ENV_FILE
@@ -63,7 +65,7 @@ WITHINGS_CLIENT_ID={client_id}
 WITHINGS_CLIENT_SECRET={client_secret}
 WITHINGS_CALLBACK_URI={callback_uri}
 """
-        with open(env_file, 'w') as f:
+        with open(env_file, "w") as f:
             f.write(env_content)
 
         # Set secure file permissions (read/write for owner only)
@@ -75,9 +77,10 @@ WITHINGS_CALLBACK_URI={callback_uri}
 
         # Reload environment variables
         import os
-        os.environ['WITHINGS_CLIENT_ID'] = client_id
-        os.environ['WITHINGS_CLIENT_SECRET'] = client_secret
-        os.environ['WITHINGS_CALLBACK_URI'] = callback_uri
+
+        os.environ["WITHINGS_CLIENT_ID"] = client_id
+        os.environ["WITHINGS_CLIENT_SECRET"] = client_secret
+        os.environ["WITHINGS_CALLBACK_URI"] = callback_uri
 
     # Perform OAuth authorization
     click.echo("Starting OAuth authorization...")
@@ -87,7 +90,7 @@ WITHINGS_CALLBACK_URI={callback_uri}
         config.client_id,
         config.client_secret,
         config.callback_uri,
-        config.credentials_file
+        config.credentials_file,
     )
 
     try:
@@ -95,11 +98,15 @@ WITHINGS_CALLBACK_URI={callback_uri}
         click.echo("✓ Authorization successful!")
         click.echo()
         click.echo("You're all set! You can now:")
-        click.echo("  - Run 'withings-exporter sync --start-date 2010-01-01' to fetch all history")
+        click.echo(
+            "  - Run 'withings-exporter sync --start-date 2010-01-01' to fetch all history"
+        )
         click.echo("  - Run 'withings-exporter sync' for incremental updates")
         click.echo("  - Run 'withings-exporter status' to check sync status")
         click.echo("  - Run 'withings-exporter export' to export data to JSON")
-        click.echo("  - Run 'withings-exporter schedule install' to enable automatic syncing")
+        click.echo(
+            "  - Run 'withings-exporter schedule install' to enable automatic syncing"
+        )
         click.echo()
 
     except Exception as e:
@@ -108,9 +115,13 @@ WITHINGS_CALLBACK_URI={callback_uri}
 
 
 @main.command()
-@click.option('--days', type=int, help='Fetch data from last N days')
-@click.option('--start-date', type=click.DateTime(), help='Start date (YYYY-MM-DD). Use early date (e.g., 2010-01-01) for full history')
-@click.option('--end-date', type=click.DateTime(), help='End date (YYYY-MM-DD)')
+@click.option("--days", type=int, help="Fetch data from last N days")
+@click.option(
+    "--start-date",
+    type=click.DateTime(),
+    help="Start date (YYYY-MM-DD). Use early date (e.g., 2010-01-01) for full history",
+)
+@click.option("--end-date", type=click.DateTime(), help="End date (YYYY-MM-DD)")
 @click.pass_context
 def sync(ctx, days, start_date, end_date):
     """Sync health data from Withings API.
@@ -121,18 +132,20 @@ def sync(ctx, days, start_date, end_date):
       withings-exporter sync --start-date 2010-01-01   # All history from 2010
       withings-exporter sync --start-date 2024-01-01 --end-date 2024-12-31
     """
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     # Check authorization
     auth_manager = get_auth_manager(
         config.client_id,
         config.client_secret,
         config.callback_uri,
-        config.credentials_file
+        config.credentials_file,
     )
 
     if not auth_manager.is_authorized():
-        click.echo("Not authorized. Please run 'withings-exporter setup' first.", err=True)
+        click.echo(
+            "Not authorized. Please run 'withings-exporter setup' first.", err=True
+        )
         sys.exit(1)
 
     # Determine date range
@@ -141,9 +154,13 @@ def sync(ctx, days, start_date, end_date):
         click.echo(f"Fetching data from last {days} days...")
     elif start_date:
         if end_date:
-            click.echo(f"Fetching data from {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}...")
+            click.echo(
+                f"Fetching data from {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')}..."
+            )
         else:
-            click.echo(f"Fetching data from {start_date.strftime('%Y-%m-%d')} to now...")
+            click.echo(
+                f"Fetching data from {start_date.strftime('%Y-%m-%d')} to now..."
+            )
     else:
         # Incremental sync
         click.echo("Fetching new data since last sync...")
@@ -155,15 +172,11 @@ def sync(ctx, days, start_date, end_date):
 
     # Fetch data
     try:
-        with click.progressbar(
-            length=5,
-            label='Syncing data',
-            show_eta=False
-        ) as bar:
+        with click.progressbar(length=5, label="Syncing data", show_eta=False) as bar:
             fetcher.fetch_all_data(
                 start_date=start_date,
                 end_date=end_date,
-                data_types=config.enabled_data_types
+                data_types=config.enabled_data_types,
             )
             bar.update(5)
 
@@ -188,40 +201,44 @@ def sync(ctx, days, start_date, end_date):
 
 
 @main.command()
-@click.option('--format', type=click.Choice(['json', 'csv']), default='json', help='Export format')
-@click.option('--output', type=click.Path(), help='Output file path')
-@click.option('--start-date', type=click.DateTime(), help='Start date (YYYY-MM-DD)')
-@click.option('--end-date', type=click.DateTime(), help='End date (YYYY-MM-DD)')
+@click.option(
+    "--format", type=click.Choice(["json", "csv"]), default="json", help="Export format"
+)
+@click.option("--output", type=click.Path(), help="Output file path")
+@click.option("--start-date", type=click.DateTime(), help="Start date (YYYY-MM-DD)")
+@click.option("--end-date", type=click.DateTime(), help="End date (YYYY-MM-DD)")
 @click.pass_context
 def export(ctx, format, output, start_date, end_date):
     """Export health data to file."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     # Initialize storage and exporter
     storage = HealthDataStorage(config.database_path)
     exporter = DataExporter(storage, config.export_path)
 
     try:
-        if format == 'json':
+        if format == "json":
             output_path = exporter.export_to_json(
                 output_file=output,
                 start_date=start_date,
                 end_date=end_date,
-                include_metadata=config.get('export.format.include_metadata', True),
-                pretty_print=config.get('export.format.pretty_print', True)
+                include_metadata=config.get("export.format.include_metadata", True),
+                pretty_print=config.get("export.format.pretty_print", True),
             )
             click.echo(f"✓ Data exported to {output_path}")
 
-        elif format == 'csv':
+        elif format == "csv":
             # Export to multiple CSV files
             if not output:
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 output_prefix = f"export_{timestamp}"
                 output_dir = None
             else:
                 output_path = Path(output)
                 output_prefix = output_path.stem
-                output_dir = output_path.parent if output_path.parent != Path('.') else None
+                output_dir = (
+                    output_path.parent if output_path.parent != Path(".") else None
+                )
                 if output_dir:
                     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -232,24 +249,16 @@ def export(ctx, format, output, start_date, end_date):
                 return filename
 
             measurements_file = exporter.export_measurements_csv(
-                csv_path("measurements"),
-                start_date,
-                end_date
+                csv_path("measurements"), start_date, end_date
             )
             activity_file = exporter.export_activity_csv(
-                csv_path("activity"),
-                start_date,
-                end_date
+                csv_path("activity"), start_date, end_date
             )
             sleep_file = exporter.export_sleep_csv(
-                csv_path("sleep"),
-                start_date,
-                end_date
+                csv_path("sleep"), start_date, end_date
             )
             heart_rate_file = exporter.export_heart_rate_csv(
-                csv_path("heart_rate"),
-                start_date,
-                end_date
+                csv_path("heart_rate"), start_date, end_date
             )
 
             click.echo("✓ Data exported to CSV files:")
@@ -270,7 +279,7 @@ def export(ctx, format, output, start_date, end_date):
 @click.pass_context
 def status(ctx):
     """Show sync status and statistics."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     click.echo("=" * 60)
     click.echo("Withings Health Data Exporter - Status")
@@ -282,7 +291,7 @@ def status(ctx):
         config.client_id,
         config.client_secret,
         config.callback_uri,
-        config.credentials_file
+        config.credentials_file,
     )
 
     if auth_manager.is_authorized():
@@ -307,11 +316,11 @@ def status(ctx):
 
         # Sync state
         click.echo("Last Sync:")
-        for data_type in ['measurements', 'activity', 'sleep']:
+        for data_type in ["measurements", "activity", "sleep"]:
             sync_state = storage.get_sync_state(data_type)
             if sync_state:
-                last_sync = sync_state.get('last_sync')
-                status_str = sync_state.get('status', 'unknown')
+                last_sync = sync_state.get("last_sync")
+                status_str = sync_state.get("status", "unknown")
                 click.echo(f"  {data_type.capitalize()}: {last_sync} ({status_str})")
             else:
                 click.echo(f"  {data_type.capitalize()}: Never synced")
@@ -335,15 +344,16 @@ def schedule():
     pass
 
 
-@schedule.command('install')
+@schedule.command("install")
 @click.pass_context
 def schedule_install(ctx):
     """Install automatic sync schedule."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     # Get the path to the withings-exporter command
     import shutil
-    script_path = shutil.which('withings-exporter')
+
+    script_path = shutil.which("withings-exporter")
 
     if not script_path:
         click.echo("✗ Could not find withings-exporter command in PATH", err=True)
@@ -363,11 +373,11 @@ def schedule_install(ctx):
         sys.exit(1)
 
 
-@schedule.command('uninstall')
+@schedule.command("uninstall")
 @click.pass_context
 def schedule_uninstall(ctx):
     """Uninstall automatic sync schedule."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     scheduler = SyncScheduler(config.sync_interval)
 
@@ -380,24 +390,26 @@ def schedule_uninstall(ctx):
         sys.exit(1)
 
 
-@schedule.command('status')
+@schedule.command("status")
 @click.pass_context
 def schedule_status(ctx):
     """Check automatic sync status."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     scheduler = SyncScheduler(config.sync_interval)
     status = scheduler.get_status()
 
     click.echo(f"Scheduler status: {status}")
-    click.echo(f"Sync interval: {config.sync_interval} seconds ({config.sync_interval // 3600} hours)")
+    click.echo(
+        f"Sync interval: {config.sync_interval} seconds ({config.sync_interval // 3600} hours)"
+    )
 
 
 @main.command()
 @click.pass_context
 def config_show(ctx):
     """Show current configuration."""
-    config = ctx.obj['config']
+    config = ctx.obj["config"]
 
     click.echo("=" * 60)
     click.echo("Configuration")
@@ -410,9 +422,11 @@ def config_show(ctx):
     click.echo(f"Log file: {config.log_file}")
     click.echo()
     click.echo(f"Sync interval: {config.sync_interval} seconds")
-    click.echo(f"Enabled data types: {', '.join(k for k, v in config.enabled_data_types.items() if v)}")
+    click.echo(
+        f"Enabled data types: {', '.join(k for k, v in config.enabled_data_types.items() if v)}"
+    )
     click.echo()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

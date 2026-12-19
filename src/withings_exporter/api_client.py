@@ -2,8 +2,8 @@
 
 import logging
 import time
+from collections.abc import Callable
 from datetime import date, datetime
-from typing import Callable, List, Optional, Union
 
 import requests
 
@@ -21,7 +21,7 @@ REQUEST_TIMEOUT = (10, 30)
 class WithingsAPIError(Exception):
     """Base exception for Withings API errors."""
 
-    def __init__(self, status_code: int, message: str, response: dict = None):
+    def __init__(self, status_code: int, message: str, response: dict | None = None):
         """Initialize API error.
 
         Args:
@@ -37,6 +37,7 @@ class WithingsAPIError(Exception):
 
 class WithingsAuthError(WithingsAPIError):
     """Authentication/authorization errors (401, 2554)."""
+
     pass
 
 
@@ -55,6 +56,7 @@ class WithingsRateLimitError(WithingsAPIError):
 
 class WithingsInvalidParamsError(WithingsAPIError):
     """Invalid parameters."""
+
     pass
 
 
@@ -80,9 +82,7 @@ class WithingsAPIClient:
     }
 
     def __init__(
-        self,
-        access_token: str,
-        token_refresh_callback: Optional[Callable] = None
+        self, access_token: str, token_refresh_callback: Callable | None = None
     ):
         """Initialize API client.
 
@@ -97,9 +97,9 @@ class WithingsAPIClient:
         self,
         method: str,
         endpoint: str,
-        params: Optional[dict] = None,
-        data: Optional[dict] = None,
-        retry_count: int = 0
+        params: dict | None = None,
+        data: dict | None = None,
+        retry_count: int = 0,
     ) -> dict:
         """Make HTTP request to Withings API.
 
@@ -119,15 +119,21 @@ class WithingsAPIClient:
             WithingsRateLimitError: On rate limit errors
         """
         url = f"{BASE_URL}{endpoint}"
-        headers = {
-            'Authorization': f'Bearer {self.access_token}'
-        }
+        headers = {"Authorization": f"Bearer {self.access_token}"}
 
         try:
-            if method.upper() == 'GET':
-                response = requests.get(url, params=params, headers=headers, timeout=REQUEST_TIMEOUT)
-            elif method.upper() == 'POST':
-                response = requests.post(url, params=params, data=data, headers=headers, timeout=REQUEST_TIMEOUT)
+            if method.upper() == "GET":
+                response = requests.get(
+                    url, params=params, headers=headers, timeout=REQUEST_TIMEOUT
+                )
+            elif method.upper() == "POST":
+                response = requests.post(
+                    url,
+                    params=params,
+                    data=data,
+                    headers=headers,
+                    timeout=REQUEST_TIMEOUT,
+                )
             else:
                 raise ValueError(f"Unsupported HTTP method: {method}")
 
@@ -135,43 +141,49 @@ class WithingsAPIClient:
             result = response.json()
 
             # Withings wraps responses in {"status": 0, "body": {...}}
-            status = result.get('status', -1)
+            status = result.get("status", -1)
 
             if status == 0:
-                return result.get('body', {})
+                return result.get("body", {})
             elif status == 401 or status == 328 or status == 2554:
                 # Authentication errors
                 raise WithingsAuthError(
                     status,
                     self.STATUS_MESSAGES.get(status, "Authentication failed"),
-                    result
+                    result,
                 )
             elif status == 601:
                 # Rate limit error
                 if retry_count < 3:
-                    wait_time = min(60 * (2 ** retry_count), 300)
-                    logger.warning(f"Rate limit hit. Waiting {wait_time}s before retry {retry_count + 1}/3")
+                    wait_time = min(60 * (2**retry_count), 300)
+                    logger.warning(
+                        f"Rate limit hit. Waiting {wait_time}s before retry {retry_count + 1}/3"
+                    )
                     time.sleep(wait_time)
-                    return self._make_request(method, endpoint, params, data, retry_count + 1)
+                    return self._make_request(
+                        method, endpoint, params, data, retry_count + 1
+                    )
                 else:
                     raise WithingsRateLimitError()
             else:
                 # Other API errors
-                message = self.STATUS_MESSAGES.get(status, f"Unknown error (status {status})")
+                message = self.STATUS_MESSAGES.get(
+                    status, f"Unknown error (status {status})"
+                )
                 raise WithingsAPIError(status, message, result)
 
         except requests.exceptions.RequestException as e:
             logger.error(f"HTTP request failed: {e}")
-            raise WithingsAPIError(-1, f"HTTP request failed: {e}")
+            raise WithingsAPIError(-1, f"HTTP request failed: {e}") from e
 
     def get_measurements(
         self,
-        startdate: Optional[Union[datetime, int]] = None,
-        enddate: Optional[Union[datetime, int]] = None,
-        meastype: Optional[int] = None,
+        startdate: datetime | int | None = None,
+        enddate: datetime | int | None = None,
+        meastype: int | None = None,
         category: int = 1,
-        lastupdate: Optional[int] = None,
-        offset: Optional[int] = None
+        lastupdate: int | None = None,
+        offset: int | None = None,
     ) -> dict:
         """Get body measurements (weight, body composition, vitals).
 
@@ -187,27 +199,33 @@ class WithingsAPIClient:
         Returns:
             Dict with 'measuregrps' list, 'more' bool, 'offset' int
         """
-        params = {'action': 'getmeas', 'category': category}
+        params = {"action": "getmeas", "category": category}
 
         if startdate:
-            params['startdate'] = int(startdate.timestamp()) if isinstance(startdate, datetime) else startdate
+            params["startdate"] = (
+                int(startdate.timestamp())
+                if isinstance(startdate, datetime)
+                else startdate
+            )
         if enddate:
-            params['enddate'] = int(enddate.timestamp()) if isinstance(enddate, datetime) else enddate
+            params["enddate"] = (
+                int(enddate.timestamp()) if isinstance(enddate, datetime) else enddate
+            )
         if meastype:
-            params['meastype'] = meastype
+            params["meastype"] = meastype
         if lastupdate:
-            params['lastupdate'] = lastupdate
+            params["lastupdate"] = lastupdate
         if offset is not None:
-            params['offset'] = offset
+            params["offset"] = offset
 
         logger.debug(f"Fetching measurements with params: {params}")
-        return self._make_request('GET', MEASURE_ENDPOINT, params=params)
+        return self._make_request("GET", MEASURE_ENDPOINT, params=params)
 
     def get_activity(
         self,
-        startdateymd: Union[datetime, date, str],
-        enddateymd: Union[datetime, date, str],
-        data_fields: Optional[str] = None
+        startdateymd: datetime | date | str,
+        enddateymd: datetime | date | str,
+        data_fields: str | None = None,
     ) -> dict:
         """Get daily activity data (steps, distance, calories).
 
@@ -221,30 +239,30 @@ class WithingsAPIClient:
         Returns:
             Dict with 'activities' list, 'more' bool, 'offset' int
         """
-        params = {'action': 'getactivity'}
+        params = {"action": "getactivity"}
 
         # Format dates as YYYY-MM-DD
         if isinstance(startdateymd, (datetime, date)):
-            params['startdateymd'] = startdateymd.strftime('%Y-%m-%d')
+            params["startdateymd"] = startdateymd.strftime("%Y-%m-%d")
         else:
-            params['startdateymd'] = startdateymd
+            params["startdateymd"] = startdateymd
 
         if isinstance(enddateymd, (datetime, date)):
-            params['enddateymd'] = enddateymd.strftime('%Y-%m-%d')
+            params["enddateymd"] = enddateymd.strftime("%Y-%m-%d")
         else:
-            params['enddateymd'] = enddateymd
+            params["enddateymd"] = enddateymd
 
         if data_fields:
-            params['data_fields'] = data_fields
+            params["data_fields"] = data_fields
 
         logger.debug(f"Fetching activity with params: {params}")
-        return self._make_request('GET', MEASURE_V2_ENDPOINT, params=params)
+        return self._make_request("GET", MEASURE_V2_ENDPOINT, params=params)
 
     def get_sleep_summary(
         self,
-        startdateymd: Union[datetime, date, str],
-        enddateymd: Union[datetime, date, str],
-        data_fields: Optional[List[str]] = None
+        startdateymd: datetime | date | str,
+        enddateymd: datetime | date | str,
+        data_fields: list[str] | None = None,
     ) -> dict:
         """Get sleep summary data (sleep sessions and quality).
 
@@ -273,24 +291,24 @@ class WithingsAPIClient:
             - wakeupcount
             - wakeupduration
         """
-        data = {'action': 'getsummary'}
+        data = {"action": "getsummary"}
 
         # Format dates as YYYY-MM-DD
         if isinstance(startdateymd, (datetime, date)):
-            data['startdateymd'] = startdateymd.strftime('%Y-%m-%d')
+            data["startdateymd"] = startdateymd.strftime("%Y-%m-%d")
         else:
-            data['startdateymd'] = startdateymd
+            data["startdateymd"] = startdateymd
 
         if isinstance(enddateymd, (datetime, date)):
-            data['enddateymd'] = enddateymd.strftime('%Y-%m-%d')
+            data["enddateymd"] = enddateymd.strftime("%Y-%m-%d")
         else:
-            data['enddateymd'] = enddateymd
+            data["enddateymd"] = enddateymd
 
         if data_fields:
-            data['data_fields'] = ','.join(data_fields)
+            data["data_fields"] = ",".join(data_fields)
 
         logger.debug(f"Fetching sleep summary with params: {data}")
-        return self._make_request('POST', SLEEP_V2_ENDPOINT, data=data)
+        return self._make_request("POST", SLEEP_V2_ENDPOINT, data=data)
 
     def get_user_devices(self) -> dict:
         """Get user's devices.
@@ -300,6 +318,6 @@ class WithingsAPIClient:
         Returns:
             Dict with 'devices' list
         """
-        params = {'action': 'getdevice'}
+        params = {"action": "getdevice"}
         logger.debug("Fetching user devices")
-        return self._make_request('GET', USER_ENDPOINT, params=params)
+        return self._make_request("GET", USER_ENDPOINT, params=params)

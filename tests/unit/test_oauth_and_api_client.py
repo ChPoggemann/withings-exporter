@@ -1,3 +1,4 @@
+import pytest
 import requests
 
 from withings_exporter.api_client import (
@@ -5,7 +6,11 @@ from withings_exporter.api_client import (
     WithingsAuthError,
     WithingsRateLimitError,
 )
-from withings_exporter.oauth_client import WithingsOAuthClient, OAuthToken, WithingsOAuthError
+from withings_exporter.oauth_client import (
+    OAuthToken,
+    WithingsOAuthClient,
+    WithingsOAuthError,
+)
 
 
 class DummyResponse:
@@ -24,7 +29,7 @@ class DummyResponse:
         return self._json_body
 
 
-def test_oauth_refresh_non_json_raises(tmp_path, monkeypatch):
+def test_oauth_refresh_non_json_raises(tmp_path, monkeypatch, caplog):
     token_path = tmp_path / "token.json"
     client = WithingsOAuthClient(
         client_id="client",
@@ -50,11 +55,9 @@ def test_oauth_refresh_non_json_raises(tmp_path, monkeypatch):
 
     monkeypatch.setattr("withings_exporter.oauth_client.requests.post", fake_post)
 
-    try:
+    with pytest.raises(WithingsOAuthError, match="Non-JSON"):
         client.refresh_access_token()
-        assert False, "Expected WithingsOAuthError"
-    except WithingsOAuthError as exc:
-        assert "Non-JSON" in str(exc)
+    assert "<html>login</html>" not in caplog.text
 
 
 def test_api_client_rate_limit_retries(monkeypatch):
@@ -69,11 +72,8 @@ def test_api_client_rate_limit_retries(monkeypatch):
     monkeypatch.setattr("withings_exporter.api_client.requests.get", fake_get)
     monkeypatch.setattr("withings_exporter.api_client.time.sleep", lambda *_: None)
 
-    try:
+    with pytest.raises(WithingsRateLimitError):
         client.get_measurements()
-        assert False, "Expected WithingsRateLimitError"
-    except WithingsRateLimitError:
-        pass
 
     assert calls["count"] == 4
 
@@ -87,8 +87,5 @@ def test_api_client_auth_error(monkeypatch):
 
     monkeypatch.setattr("withings_exporter.api_client.requests.get", fake_get)
 
-    try:
+    with pytest.raises(WithingsAuthError):
         client.get_measurements()
-        assert False, "Expected WithingsAuthError"
-    except WithingsAuthError:
-        pass

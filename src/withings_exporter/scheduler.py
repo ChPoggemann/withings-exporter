@@ -4,7 +4,6 @@ import logging
 import platform
 import subprocess
 from pathlib import Path
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -90,11 +89,11 @@ class SyncScheduler:
 </plist>
 """
 
-            with open(plist_file, 'w') as f:
+            with open(plist_file, "w") as f:
                 f.write(plist_content)
 
             # Load the launch agent
-            subprocess.run(['launchctl', 'load', str(plist_file)], check=True)
+            subprocess.run(["launchctl", "load", str(plist_file)], check=True)
 
             logger.info(f"Installed launchd service at {plist_file}")
             logger.info(f"Sync will run every {self.sync_interval} seconds")
@@ -111,11 +110,13 @@ class SyncScheduler:
             True if successful
         """
         try:
-            plist_file = Path.home() / "Library" / "LaunchAgents" / "com.withings.exporter.plist"
+            plist_file = (
+                Path.home() / "Library" / "LaunchAgents" / "com.withings.exporter.plist"
+            )
 
             if plist_file.exists():
                 # Unload the launch agent
-                subprocess.run(['launchctl', 'unload', str(plist_file)], check=False)
+                subprocess.run(["launchctl", "unload", str(plist_file)], check=False)
 
                 # Remove the plist file
                 plist_file.unlink()
@@ -161,7 +162,7 @@ StandardError=append:{Path.home()}/.withings/logs/sync_error.log
 WantedBy=default.target
 """
 
-            with open(service_file, 'w') as f:
+            with open(service_file, "w") as f:
                 f.write(service_content)
 
             # Create timer file
@@ -178,13 +179,17 @@ Unit=withings-exporter.service
 WantedBy=timers.target
 """
 
-            with open(timer_file, 'w') as f:
+            with open(timer_file, "w") as f:
                 f.write(timer_content)
 
             # Reload systemd and enable timer
-            subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
-            subprocess.run(['systemctl', '--user', 'enable', 'withings-exporter.timer'], check=True)
-            subprocess.run(['systemctl', '--user', 'start', 'withings-exporter.timer'], check=True)
+            subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+            subprocess.run(
+                ["systemctl", "--user", "enable", "withings-exporter.timer"], check=True
+            )
+            subprocess.run(
+                ["systemctl", "--user", "start", "withings-exporter.timer"], check=True
+            )
 
             logger.info(f"Installed systemd service at {service_file}")
             logger.info(f"Installed systemd timer at {timer_file}")
@@ -207,8 +212,13 @@ WantedBy=timers.target
             timer_file = systemd_dir / "withings-exporter.timer"
 
             # Stop and disable timer
-            subprocess.run(['systemctl', '--user', 'stop', 'withings-exporter.timer'], check=False)
-            subprocess.run(['systemctl', '--user', 'disable', 'withings-exporter.timer'], check=False)
+            subprocess.run(
+                ["systemctl", "--user", "stop", "withings-exporter.timer"], check=False
+            )
+            subprocess.run(
+                ["systemctl", "--user", "disable", "withings-exporter.timer"],
+                check=False,
+            )
 
             # Remove files
             if timer_file.exists():
@@ -217,7 +227,7 @@ WantedBy=timers.target
                 service_file.unlink()
 
             # Reload systemd
-            subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
+            subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
 
             logger.info("Uninstalled systemd service")
             return True
@@ -226,7 +236,7 @@ WantedBy=timers.target
             logger.error(f"Error uninstalling systemd service: {e}")
             return False
 
-    def get_status(self) -> Optional[str]:
+    def get_status(self) -> str | None:
         """Get scheduler status.
 
         Returns:
@@ -246,15 +256,17 @@ WantedBy=timers.target
             Status string
         """
         try:
-            plist_file = Path.home() / "Library" / "LaunchAgents" / "com.withings.exporter.plist"
+            plist_file = (
+                Path.home() / "Library" / "LaunchAgents" / "com.withings.exporter.plist"
+            )
 
             if not plist_file.exists():
                 return "Not installed"
 
             result = subprocess.run(
-                ['launchctl', 'list', 'com.withings.exporter'],
+                ["launchctl", "list", "com.withings.exporter"],
                 capture_output=True,
-                text=True
+                text=True,
             )
 
             if result.returncode == 0:
@@ -273,9 +285,9 @@ WantedBy=timers.target
         """
         try:
             result = subprocess.run(
-                ['systemctl', '--user', 'is-active', 'withings-exporter.timer'],
+                ["systemctl", "--user", "is-active", "withings-exporter.timer"],
                 capture_output=True,
-                text=True
+                text=True,
             )
 
             return result.stdout.strip()

@@ -31,23 +31,24 @@ A Python tool to automatically fetch and export health data from Withings API fo
    - Create a new application (select "Public API" integration)
    - Note your Client ID and Client Secret
 
-2. **Python 3.9+**
+2. **Python 3.14** (tested with 3.14.10) and **uv 0.13.13**
 
 ## Installation
 
-Using `uv` (recommended):
+From the repository root, install the locked application environment.
 
 ```bash
-cd /path/to/withings-exporter
-uv pip install -e .
+uv python install
+uv sync --locked --no-dev
+source .venv/bin/activate
+withings-exporter --help
+python -m withings_exporter --version
 ```
 
-Or using `pip`:
-
-```bash
-cd /path/to/withings-exporter
-pip install -e .
-```
+The commands below assume this environment is active. For a scheduled sync,
+keep the installation at a stable path. Uninstall the schedule before moving
+or deleting its executable. Setup and sync contact Withings. Help and version
+commands work offline.
 
 ## Quick Start
 
@@ -406,32 +407,23 @@ Withings API has a limit of 120 requests/minute. The tool respects this limit:
 
 ## Development
 
-### Project Structure
-
-```
-withings-exporter/
-├── withings_exporter/
-│   ├── __init__.py
-│   ├── auth.py          # OAuth authentication
-│   ├── config.py        # Configuration management
-│   ├── storage.py       # SQLite database
-│   ├── fetcher.py       # API data fetching
-│   ├── export.py        # Data export
-│   ├── scheduler.py     # Automated scheduling
-│   └── cli.py           # CLI interface
-├── tests/
-├── requirements.txt
-├── setup.py
-├── config.yaml.template
-└── README.md
-```
-
-### Running Tests
+The package lives in `src/withings_exporter/`. Both entry points call the same
+Click CLI. Dependencies and tool settings live in `pyproject.toml`. Commit
+`uv.lock` with dependency changes. Use `config.yaml.template` as a reference
+for local configuration.
 
 ```bash
-uv pip install -e ".[test]"
-python -m pytest -q
+uv sync --locked --group dev
+uv run --locked --group dev ruff check .
+uv run --locked --group dev ruff format --check .
+uv run --locked --group dev ty check
+uv run --locked --group dev pytest
+uv build
 ```
+
+The default suite in `tests/unit/` uses synthetic records, temporary homes and
+mocked API responses. The manual probes under `scripts/debug_*.py` access real
+accounts and can display health data. Keep their output private.
 
 ## Contributing
 
